@@ -18,6 +18,9 @@ import { useChannelEmotes } from "../../Hooks/useChannelEmotes";
 import { SpotlightModal } from "../Modals/SpotlightModal";
 import { Config, ElementData } from "../../module_bindings";
 import { getPermissions } from "../../Utility/PermissionsHelper";
+import { DeviceContext } from "../../Contexts/DeviceContext";
+import MenuIcon from "@mui/icons-material/Menu";
+import CloseIcon from "@mui/icons-material/Close";
 
 interface IProps {
   isDropping: boolean;
@@ -25,6 +28,8 @@ interface IProps {
 
 export const ElementSelectionMenu = (props: IProps) => {
   const { spacetimeDB } = useContext(SpacetimeContext);
+  const { isTouchDevice } = useContext(DeviceContext);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
 
   const elementData: ElementData[] = useAppSelector((state: any) => state.elementData.elementData, shallowEqual);
   const memoizedData = useMemo(() => elementData, [elementData]);
@@ -53,7 +58,18 @@ export const ElementSelectionMenu = (props: IProps) => {
 
   return (
     <>
-      <SelectionMenuContainer id="SelectionMenu" className="canvas-font">
+      {isTouchDevice && (
+        <SidebarToggleButton onClick={() => setSidebarOpen(!sidebarOpen)} $isOpen={sidebarOpen}>
+          {sidebarOpen ? <CloseIcon /> : <MenuIcon />}
+        </SidebarToggleButton>
+      )}
+
+      <SelectionMenuContainer
+        id="SelectionMenu"
+        className="canvas-font"
+        $isMobile={isTouchDevice}
+        $isOpen={sidebarOpen}
+      >
         <CategoryContainer>
           <LayoutCategory />
 
@@ -104,7 +120,30 @@ export const ElementSelectionMenu = (props: IProps) => {
   );
 };
 
-const SelectionMenuContainer = styled.div`
+const SidebarToggleButton = styled.button<{ $isOpen: boolean }>`
+  position: absolute;
+  top: 8px;
+  left: ${({ $isOpen }) => ($isOpen ? "226px" : "8px")};
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: none;
+  background-color: #001529;
+  color: #ffffffa6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: left 0.3s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+
+  &:hover {
+    background-color: #020e1a;
+  }
+`;
+
+const SelectionMenuContainer = styled.div<{ $isMobile: boolean; $isOpen: boolean }>`
   display: grid;
   background-color: #001529;
 
@@ -117,6 +156,15 @@ const SelectionMenuContainer = styled.div`
   padding-top: 10px;
 
   z-index: 2;
+
+  /* Mobile: slide in/out */
+  ${({ $isMobile, $isOpen }) =>
+    $isMobile
+      ? `
+    transform: translateX(${$isOpen ? "0" : "-100%"});
+    transition: transform 0.3s ease;
+  `
+      : ""}
 
   &::-webkit-scrollbar {
     width: 0;

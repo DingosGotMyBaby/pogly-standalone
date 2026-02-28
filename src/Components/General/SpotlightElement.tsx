@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { useRef } from "react";
 
 interface IProps {
   source: string;
@@ -8,8 +9,24 @@ interface IProps {
 }
 
 export const SpotlightElement = (props: IProps) => {
+  const processingRef = useRef(false);
+
+  const handleAction = () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+    props.onclick();
+    // Reset after a short delay in case the component stays mounted
+    setTimeout(() => { processingRef.current = false; }, 500);
+  };
+
   return (
-    <ElementButton onClick={() => props.onclick()}>
+    <ElementButton
+      onClick={handleAction}
+      onTouchEnd={(e) => {
+        e.preventDefault(); // Prevent synthesized click after touch
+        handleAction();
+      }}
+    >
       <ElementImage src={props.source} />
       <TextContainer>
         <span>{props.name.length > 50 ? props.name.substring(0, 40) + "..." : props.name}</span>

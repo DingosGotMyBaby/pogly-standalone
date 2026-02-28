@@ -62,7 +62,8 @@ export default {
       },
     },
     screens: {
-      sm: "0px", // 720p
+      xs: "0px", // Mobile
+      sm: "640px", // Small tablets
       md: "1920px", // 1080p
       lg: "2560px", // 1440p
       xl: "3840px", // 4k

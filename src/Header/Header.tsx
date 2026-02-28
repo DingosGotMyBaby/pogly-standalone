@@ -1,11 +1,12 @@
 import { AppBar, Box, MenuItem, Tab, Tabs, Typography } from "@mui/material";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GuestListContainer } from "../Components/Containers/GuestListContainer";
 import { SettingsModal } from "../Components/Modals/SettingModals";
 import SecurityIcon from "@mui/icons-material/Security";
 import SettingsIcon from "@mui/icons-material/Settings";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
 import Toolbar from "@mui/material/Toolbar";
 import { ModalContext } from "../Contexts/ModalContext";
 import { DebugLogger } from "../Utility/DebugLogger";
@@ -16,6 +17,7 @@ import { ElementSelectionMenu } from "../Components/ElementSelectionMenu/Element
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import { QuickSwapMenu } from "./QuickswapMenu";
 import { SpacetimeContext } from "../Contexts/SpacetimeContext";
+import { DeviceContext } from "../Contexts/DeviceContext";
 
 export const Header = () => {
   const location = useLocation();
@@ -23,11 +25,13 @@ export const Header = () => {
 
   const { setModals } = useContext(ModalContext);
   const { spacetimeDB } = useContext(SpacetimeContext);
+  const { isTouchDevice } = useContext(DeviceContext);
 
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isDroppingSelectionMenu, setIsDroppingSelectionMenu] = useState(false);
   const [quickSwapMenuAnchor, setQuickSwapMenuAnchor] = useState<any>(null);
   const quickSwapMenuOpen = Boolean(quickSwapMenuAnchor);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (location.pathname.startsWith("/overlay") || !spacetimeDB) return;
@@ -65,25 +69,28 @@ export const Header = () => {
     <>
       <StyledBox className="canvas-font">
         <AppBar position="static">
-          <Toolbar disableGutters>
-            <Typography
-              variant="h6"
-              sx={{
-                fontFamily: "monospace",
-                fontWeight: 700,
-                color: "#ffffffa6",
-                minWidth: "218px",
-                textAlign: "center",
-              }}
-            >
-              <span style={{ color: "#ffffffd9" }}>Pogly</span> Standalone
-            </Typography>
+          <Toolbar disableGutters sx={{ flexWrap: isTouchDevice ? "wrap" : "nowrap" }}>
+            {!isTouchDevice && (
+              <Typography
+                variant="h6"
+                sx={{
+                  fontFamily: "monospace",
+                  fontWeight: 700,
+                  color: "#ffffffa6",
+                  minWidth: "218px",
+                  textAlign: "center",
+                }}
+              >
+                <span style={{ color: "#ffffffd9" }}>Pogly</span> Standalone
+              </Typography>
+            )}
             <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
               <Tabs
                 value={0}
                 sx={{
                   ".Mui-selected": { backgroundColor: "#001529 !important" },
                   ".MuiTabs-indicator": { backgroundColor: "#001529 !important" },
+                  minHeight: isTouchDevice ? "44px" : undefined,
                 }}
               >
                 <StyledTab
@@ -93,20 +100,52 @@ export const Header = () => {
                   aria-expanded={quickSwapMenuOpen ? "true" : undefined}
                   icon={<SwapHorizIcon />}
                   iconPosition="start"
-                  label="Swap module"
+                  label={isTouchDevice ? undefined : "Swap module"}
                   onClick={(event: any) => setQuickSwapMenuAnchor(event.currentTarget)}
+                  sx={isTouchDevice ? { minWidth: 44, px: 1 } : {}}
                 />
-                <StyledTab icon={<SettingsIcon />} iconPosition="start" label="Settings" onClick={showSettingsMenu} />
+                <StyledTab
+                  icon={<SettingsIcon />}
+                  iconPosition="start"
+                  label={isTouchDevice ? undefined : "Settings"}
+                  onClick={showSettingsMenu}
+                  sx={isTouchDevice ? { minWidth: 44, px: 1 } : {}}
+                />
                 <StyledGuidelines
                   icon={<SecurityIcon />}
                   iconPosition="start"
-                  label="Editor Guidelines"
+                  label={isTouchDevice ? undefined : "Editor Guidelines"}
                   onClick={showEditorGuidelines}
+                  sx={isTouchDevice ? { minWidth: 44, px: 1 } : {}}
                 />
               </Tabs>
             </Box>
 
-            <GuestListContainer />
+            {isTouchDevice && (
+              <>
+                <StyledTab
+                  icon={<UploadFileIcon />}
+                  iconPosition="start"
+                  label={undefined}
+                  onClick={() => fileInputRef.current?.click()}
+                  sx={{ minWidth: 44, px: 1 }}
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    if (e.target.files) {
+                      HandleDragAndDropFiles(Array.from(e.target.files), setModals);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </>
+            )}
+
+            {!isTouchDevice && <GuestListContainer />}
           </Toolbar>
         </AppBar>
 

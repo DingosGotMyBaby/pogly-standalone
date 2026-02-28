@@ -22,6 +22,7 @@ import { SpacetimeContextType } from "./Types/General/SpacetimeContextType";
 import { Callback } from "./Pages/Callback/Callback";
 import { Layouts } from "./module_bindings";
 import ModalRenderer from "./Components/Modals/ModalRenderer";
+import { DeviceProvider } from "./Contexts/DeviceContext";
 
 export const App: React.FC = () => {
   const { closeModal } = useContext(ModalContext);
@@ -47,7 +48,7 @@ export const App: React.FC = () => {
     createRoutesFromElements(
       <>
         <Route path="/callback" element={<Callback />} />
-        
+
         <Route path="/" element={<Header />} errorElement={<Error />}>
           <Route index element={<Navigate to="/login" replace />} />
           <Route path="login" element={<Login />} />
@@ -60,18 +61,20 @@ export const App: React.FC = () => {
   );
 
   return (
-    <SpacetimeContext.Provider value={{ spacetimeDB, setSpacetimeDB }}>
-      <ConfigContext.Provider value={{ connectionConfig, setConnectionConfig }}>
-        <SettingsContext.Provider value={{ settings, setSettings }}>
-          <LayoutContext.Provider value={{ activeLayout, setActiveLayout }}>
-            <ModalContext.Provider value={{ modals, setModals, closeModal }}>
-              <RouterProvider router={router} />
-              <ToastContainer />
-              <ModalRenderer />
-            </ModalContext.Provider>
-          </LayoutContext.Provider>
-        </SettingsContext.Provider>
-      </ConfigContext.Provider>
-    </SpacetimeContext.Provider>
+    <DeviceProvider>
+      <SpacetimeContext.Provider value={{ spacetimeDB, setSpacetimeDB }}>
+        <ConfigContext.Provider value={{ connectionConfig, setConnectionConfig }}>
+          <SettingsContext.Provider value={{ settings, setSettings }}>
+            <LayoutContext.Provider value={{ activeLayout, setActiveLayout }}>
+              <ModalContext.Provider value={{ modals, setModals, closeModal }}>
+                <RouterProvider router={router} />
+                <ToastContainer />
+                <ModalRenderer />
+              </ModalContext.Provider>
+            </LayoutContext.Provider>
+          </SettingsContext.Provider>
+        </ConfigContext.Provider>
+      </SpacetimeContext.Provider>
+    </DeviceProvider>
   );
 };

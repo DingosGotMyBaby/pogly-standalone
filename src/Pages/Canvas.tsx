@@ -36,6 +36,9 @@ import { PermissionTypes } from "../Types/General/PermissionType";
 import { getPermissions } from "../Utility/PermissionsHelper";
 import { ModalContext } from "../Contexts/ModalContext";
 import { VerifyOwnershipModal } from "../Components/Modals/VerifyOwnershipModal";
+import { DeviceContext } from "../Contexts/DeviceContext";
+import { MobileToolbar } from "../Components/General/MobileToolbar";
+import { MobileNavControls } from "../Components/General/MobileNavControls";
 
 export const Canvas = () => {
   const [canvasInitialized, setCanvasInitialized] = useState<CanvasInitializedType>({
@@ -53,6 +56,7 @@ export const Canvas = () => {
   const { settings } = useContext(SettingsContext);
   const { Runtime, spacetimeDB } = useContext(SpacetimeContext);
   const { setModals } = useContext(ModalContext);
+  const { isTouchDevice } = useContext(DeviceContext);
   const [disconnectedState, setDisconnectedState] = useState<boolean>(false);
   const config: Config = spacetimeDB.Client.db.config.version.find(0);
 
@@ -161,7 +165,7 @@ export const Canvas = () => {
   const GUEST_POS_UPDATE_DIVISOR = 4;
   let waitUntil = 0;
 
-  const onMouseMove = (event: any) => {
+  const onPointerMove = (event: React.PointerEvent) => {
     if (!transformRef.current) return;
 
     const streamRect = document.getElementById("stream")?.getBoundingClientRect();
@@ -181,6 +185,66 @@ export const Canvas = () => {
     spacetimeDB.Client.reducers.updateGuestPosition(x, y);
 
     waitUntil = now + 1000 / effectiveHz;
+  };
+
+  // Long-press handler for context menus on touch devices
+  // Cancels if the finger moves more than LONG_PRESS_MOVE_THRESHOLD px (drag intent)
+  const LONG_PRESS_MOVE_THRESHOLD = 10;
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartPos = useRef<{ x: number; y: number } | null>(null);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartPos.current = null;
+  };
+
+  const handlePointerDown = (event: React.PointerEvent, element: any) => {
+    if (!isTouchDevice) return;
+    if (event.pointerType !== "touch") return;
+
+    longPressStartPos.current = { x: event.clientX, y: event.clientY };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      HandleElementContextMenu(event.nativeEvent as any, setContextMenu, contextMenu, element.Elements);
+      setSelected({
+        Elements: element.Elements,
+        Component: element.Component,
+      });
+      longPressTimerRef.current = null;
+      longPressStartPos.current = null;
+    }, 500);
+  };
+
+  const handleElementPointerMove = (event: React.PointerEvent) => {
+    if (!longPressStartPos.current || !longPressTimerRef.current) return;
+
+    const dx = event.clientX - longPressStartPos.current.x;
+    const dy = event.clientY - longPressStartPos.current.y;
+
+    if (Math.sqrt(dx * dx + dy * dy) > LONG_PRESS_MOVE_THRESHOLD) {
+      cancelLongPress();
+    }
+  };
+
+  const handlePointerUp = () => {
+    cancelLongPress();
+  };
+
+  const handlePointerCancel = () => {
+    cancelLongPress();
+  };
+
+  // Calculate initial scale based on viewport for mobile
+  const getInitialScale = () => {
+    if (isTouchDevice) {
+      const vw = window.innerWidth;
+      // Scale so 1920px canvas fits within the viewport width with some padding
+      return Math.min(0.5, (vw - 40) / 1920);
+    }
+    return 0.5;
   };
 
   if (userDisconnected || spacetimeDB.Disconnected || disconnectedState) {
@@ -215,27 +279,35 @@ export const Canvas = () => {
   }
 
   return (
-    <div className="mouseContainer canvas-font" onMouseMove={onMouseMove}>
+    <div
+      className="mouseContainer canvas-font"
+      onPointerMove={onPointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      style={{ touchAction: "none" }}
+    >
       {Object.values(canvasInitialized).every((init) => init === true) && activeLayout ? (
         <TransformWrapper
           ref={transformRef}
           limitToBounds={false}
           centerOnInit={true}
-          initialScale={0.5}
+          initialScale={getInitialScale()}
           centerZoomedOut={false}
           minScale={0.05}
           maxScale={4}
           panning={{
-            wheelPanning: true,
-            allowLeftClickPan: false,
+            wheelPanning: !isTouchDevice,
+            allowLeftClickPan: isTouchDevice,
             allowRightClickPan: false,
             allowMiddleClickPan: true,
+            excluded: isTouchDevice ? ["element", "moveable-control", "moveable-line", "moveable-rotation-control"] : [],
           }}
           doubleClick={{ disabled: true }}
           smooth={true}
           wheel={{
             step: 0.1,
           }}
+          pinch={{ step: 5 }}
         >
           {noticeMessage && <Notice noticeMessage={noticeMessage} setNoticeMessage={setNoticeMessage} />}
 
@@ -272,13 +344,15 @@ export const Canvas = () => {
                             Component: element.Component,
                           });
                         }}
+                        onPointerDown={(event: React.PointerEvent) => handlePointerDown(event, element)}
+                        onPointerMove={handleElementPointerMove}
                       >
                         {element.Component}
                       </div>
                     );
                   })}
                 </div>
-                <CursorsContainer />
+                {!isTouchDevice && <CursorsContainer />}
                 <StreamContainer spacetimeDB={spacetimeDB} settings={settings} />
               </div>
             </Container>
@@ -313,6 +387,17 @@ export const Canvas = () => {
         </TransformWrapper>
       ) : (
         <Loading text="Initializing Canvas" />
+      )}
+
+      {isTouchDevice && (
+        <>
+          <MobileToolbar
+            selected={selected}
+            selectoTargets={selectoTargets}
+            activeLayout={activeLayout}
+          />
+          <MobileNavControls transformRef={transformRef} />
+        </>
       )}
     </div>
   );

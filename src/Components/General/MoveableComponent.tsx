@@ -5,6 +5,7 @@ import { updateElementTransform } from "../../StDB/Reducers/Update/updateElement
 import { SelectedType } from "../../Types/General/SelectedType";
 import { SpacetimeContext } from "../../Contexts/SpacetimeContext";
 import { Config } from "../../module_bindings";
+import { DeviceContext } from "../../Contexts/DeviceContext";
 
 interface IProp {
   transformSelect: any;
@@ -16,6 +17,7 @@ interface IProp {
 
 export const MoveableComponent = (props: IProp) => {
   const { spacetimeDB } = useContext(SpacetimeContext);
+  const { isTouchDevice } = useContext(DeviceContext);
   const config: Config = spacetimeDB.Client.db.config.version.find(0);
 
   const [isShiftPressed, setIsShiftPressed] = useState(false);
@@ -140,7 +142,7 @@ export const MoveableComponent = (props: IProp) => {
         if (!props.selectoRef.current) return;
         props.selectoRef.current.clickTarget(e.inputEvent, e.inputTarget);
       }}
-      keepRatio={isShiftPressed}
+      keepRatio={isTouchDevice || isShiftPressed}
       origin={false}
       draggable={true}
       rotatable={true}
